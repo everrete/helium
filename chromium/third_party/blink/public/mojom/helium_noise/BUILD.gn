@@ -6,6 +6,7 @@ import("//mojo/public/tools/bindings/mojom.gni")
 
 mojom("helium_noise") {
   generate_blink = true
+  generate_java = true
   sources = [ "noise_token.mojom" ]
 
   public_deps = [ "//mojo/public/mojom/base" ]

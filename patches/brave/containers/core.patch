@@ -16,34 +16,62 @@ Copyright (c) 2026, The Helium Authors
          <part file="external_intents_strings.grdp" />
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -1085,6 +1085,8 @@ source_set("core") {
+@@ -3,6 +3,7 @@
+ # found in the LICENSE file.
+ 
+ import("//base/allocator/allocator.gni")
++import("//brave/components/containers/buildflags/buildflags.gni")
+ import("//build/buildflag_header.gni")
+ import("//build/config/buildflags_paint_preview.gni")
+ import("//build/config/chrome_build.gni")
+@@ -1085,6 +1086,7 @@
      ":unexpire_flags",
      ":universal_web_contents_observers",
      "//base/allocator:buildflags",
-+    "//brave/components/containers/content/browser",
-+    "//brave/components/containers/core/common",
++    "//brave/components/containers/buildflags",
      "//build/config/linux/dbus:buildflags",
      "//chrome/browser/accessibility",
      "//chrome/browser/accessibility/accessibility_prefs",
+@@ -1454,6 +1456,13 @@
+     "//ui/webui/tracked_element",
+   ]
+ 
++  if (enable_containers) {
++    deps += [
++      "//brave/components/containers/content/browser",
++      "//brave/components/containers/core/common",
++    ]
++  }
++
+   if (enable_webui_ntp) {
+     deps += [
+       "//chrome/browser/new_tab_page",
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -55,6 +55,8 @@
+@@ -55,6 +55,11 @@
  #include "base/types/expected_macros.h"
  #include "base/types/optional_ref.h"
  #include "base/values.h"
++#include "brave/components/containers/buildflags/buildflags.h"
++#if BUILDFLAG(ENABLE_CONTAINERS)
 +#include "brave/components/containers/content/browser/storage_partition_utils.h"
 +#include "brave/components/containers/core/common/features.h"
++#endif
  #include "build/android_buildflags.h"
  #include "build/branding_buildflags.h"
  #include "build/build_config.h"
-@@ -1868,6 +1870,17 @@ ChromeContentBrowserClient::GetStoragePa
+@@ -1868,6 +1873,21 @@
    return default_storage_partition_config;
  }
  
 +bool ChromeContentBrowserClient::ShouldInheritStoragePartition(
 +    const content::StoragePartitionConfig& partition_config) {
++#if BUILDFLAG(ENABLE_CONTAINERS)
 +  return base::FeatureList::IsEnabled(containers::features::kContainers) &&
 +         containers::IsContainersStoragePartition(partition_config);
++#else
++  return false;
++#endif
 +}
 +
 +bool ChromeContentBrowserClient::ShouldUseDefaultHostZoomMapForStoragePartition(
@@ -95,19 +123,24 @@ Copyright (c) 2026, The Helium Authors
  
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -9,6 +9,7 @@
+@@ -9,6 +9,10 @@
  
  #include "base/feature_list.h"
  #include "base/no_destructor.h"
++#include "brave/components/containers/buildflags/buildflags.h"
++#if BUILDFLAG(ENABLE_CONTAINERS)
 +#include "brave/browser/containers/containers_service_factory.h"
++#endif
  #include "build/build_config.h"
  #include "build/chromeos_buildflags.h"
  #include "chrome/browser/accessibility/accessibility_labels_service_factory.h"
-@@ -914,6 +915,7 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -914,6 +918,9 @@
    contextual_tasks::ContextualTasksUiServiceFactory::GetInstance();
    contextual_tasks::SearchJourneyTrackerFactory::GetInstance();
  
++#if BUILDFLAG(ENABLE_CONTAINERS)
 +  ContainersServiceFactory::GetInstance();
++#endif
    ContentIndexProviderFactory::GetInstance();
  #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
    glic::ContextualCueingServiceFactory::GetInstance();
@@ -329,25 +362,50 @@ Copyright (c) 2026, The Helium Authors
  components/autofill_payments_strings.grdp
 --- a/components/sync_preferences/BUILD.gn
 +++ b/components/sync_preferences/BUILD.gn
-@@ -55,6 +55,7 @@ source_set("common_syncable_prefs_databa
+@@ -2,6 +2,8 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//brave/components/containers/buildflags/buildflags.gni")
++
+ source_set("features") {
+   sources = [
+     "features.cc",
+@@ -55,6 +57,7 @@
    deps = [
      ":sync_preferences",
      "//base",
-+    "//brave/components/containers/core/browser",
++    "//brave/components/containers/buildflags",
      "//components/autofill/core/common",
      "//components/bookmarks/common",
      "//components/browsing_data/core",
+@@ -79,6 +82,12 @@
+     "//components/variations/service",
+     "//components/web_distiller/core:prefs",
+   ]
++
++  if (enable_containers) {
++    deps += [
++      "//brave/components/containers/core/browser",
++    ]
++  }
+ }
+ 
+ static_library("test_support") {
 --- a/components/sync_preferences/common_syncable_prefs_database.cc
 +++ b/components/sync_preferences/common_syncable_prefs_database.cc
-@@ -9,6 +9,7 @@
+@@ -9,6 +9,10 @@
  #include "base/containers/fixed_flat_map.h"
  #include "base/containers/fixed_flat_set.h"
  #include "base/feature_list.h"
++#include "brave/components/containers/buildflags/buildflags.h"
++#if BUILDFLAG(ENABLE_CONTAINERS)
 +#include "brave/components/containers/core/browser/pref_names.h"
++#endif
  #include "build/build_config.h"
  #include "components/autofill/core/common/autofill_prefs.h"
  #include "components/bookmarks/common/bookmark_pref_names.h"
-@@ -186,6 +187,8 @@ enum {
+@@ -186,6 +190,8 @@
    // New entries should be added above this line.
    kSubscriptionEligibilityAiSubscriptionTier =
        100338,  // (different ID as it's a move from //chrome)
@@ -356,27 +414,50 @@ Copyright (c) 2026, The Helium Authors
    // See components/sync_preferences/README.md about adding new entries here.
    // vvvvv IMPORTANT! vvvvv
    // Note to the reviewer: IT IS YOUR RESPONSIBILITY to ensure that new syncable
-@@ -587,6 +590,10 @@ constexpr auto kCommonSyncablePrefsAllow
+@@ -587,6 +593,12 @@
           {syncable_prefs_ids::kReaderForAccessibility, syncer::PREFERENCES,
            PrefSensitivity::kNone, MergeBehavior::kNone,
            WriteBehavior::kWriteToBoth}},
++#if BUILDFLAG(ENABLE_CONTAINERS)
 +        {containers::prefs::kContainersList,
 +         {syncable_prefs_ids::kContainersList, syncer::PREFERENCES,
 +          PrefSensitivity::kNone, MergeBehavior::kNone,
 +          WriteBehavior::kWriteToBoth}},
++#endif  // BUILDFLAG(ENABLE_CONTAINERS)
      });
  
  }  // namespace
 --- a/chrome/browser/profiles/BUILD.gn
 +++ b/chrome/browser/profiles/BUILD.gn
-@@ -748,6 +748,7 @@ source_set("profiles_extra_parts_impl")
+@@ -2,6 +2,7 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//brave/components/containers/buildflags/buildflags.gni")
+ import("//chrome/common/features.gni")
+ import("//chrome/common/request_header_integrity/buildflags.gni")
+ import("//components/captive_portal/core/features.gni")
+@@ -748,6 +749,7 @@
      ":profiles_extra_parts",
      ":renderer_updater",
      "//base",
-+    "//brave/browser/containers",
++    "//brave/components/containers/buildflags",
      "//chrome/browser:browser_process",
      "//chrome/browser:chrome_browser_main",
      "//chrome/browser:font_pref",
+@@ -933,6 +935,12 @@
+     "//ui/webui:buildflags",
+   ]
+ 
++  if (enable_containers) {
++    deps += [
++      "//brave/browser/containers",
++    ]
++  }
++
+   public_deps = [ "//chrome/browser/search/background" ]
+ 
+   if (is_android) {
 --- a/chrome/browser/ui/navigator/BUILD.gn
 +++ b/chrome/browser/ui/navigator/BUILD.gn
 @@ -87,6 +87,7 @@ source_set("impl") {

@@ -4,27 +4,45 @@
 
 #include "chrome/browser/ui/webui/onboarding/onboarding_handler.h"
 
+#include <string_view>
+
+#include "base/containers/fixed_flat_set.h"
 #include "base/functional/bind.h"
 #include "base/strings/string_util.h"
-#include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/extensions/webstore_install_with_prompt.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/helium_services/pref_names.h"
+#include "components/helium_services/schema.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/browser/web_ui.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profiles_state.h"
-#include "extensions/browser/webstore_install_result.h"
-#include "components/helium_services/pref_names.h"
-#include "components/helium_services/schema.h"
-#include "components/prefs/pref_change_registrar.h"
-#include "components/prefs/pref_service.h"
+#endif
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/extensions/webstore_install_with_prompt.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_ui.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/extension.h"
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+namespace {
+constexpr auto kAndroidOnboardingPrefs = base::MakeFixedFlatSet<std::string_view>({
+    prefs::kHeliumServicesEnabled,
+    prefs::kHeliumBangsEnabled,
+    prefs::kHeliumServicesConsented,
+    prefs::kHeliumDidOnboarding,
+});
+}  // namespace
+#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
@@ -33,7 +51,7 @@
 OnboardingMessageHandler::OnboardingMessageHandler(
     content::BrowserContext* browser_context)
     : browser_context_(browser_context),
-      profile_(Profile::FromBrowserContext(browser_context)),
+      profile_(Profile::FromBrowserContext(browser_context_)),
       pref_service_(profile_->GetPrefs()) {
   pref_change_registrar_.Init(pref_service_);
 
@@ -66,10 +84,12 @@ base::DictValue OnboardingMessageHandler::GetPreferencesDict() {
 }
 
 void OnboardingMessageHandler::OnPreferencesChanged() {
-  AllowJavascript();
-  FireWebUIListener("helium-prefs-changed", GetPreferencesDict());
+  if (IsJavascriptAllowed()) {
+    FireWebUIListener("helium-prefs-changed", GetPreferencesDict());
+  }
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS)
 void OnboardingMessageHandler::OnExtensionLoaded(
     content::BrowserContext*,
     const extensions::Extension* extension) {
@@ -93,6 +113,8 @@ void OnboardingMessageHandler::OnExtensionUnloaded(
                     base::DictValue().Set(extension->id(), false));
 }
 
+#endif
+
 void OnboardingMessageHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "getPrefs",
@@ -106,6 +128,7 @@ void OnboardingMessageHandler::RegisterMessages() {
       "acceptLatestSchema",
       base::BindRepeating(&OnboardingMessageHandler::HandleAcceptSchema,
                           base::Unretained(this)));
+#if !BUILDFLAG(IS_ANDROID)
   web_ui()->RegisterMessageCallback(
       "getProfileName",
       base::BindRepeating(&OnboardingMessageHandler::HandleGetProfileName,
@@ -114,6 +137,8 @@ void OnboardingMessageHandler::RegisterMessages() {
       "setProfileName",
       base::BindRepeating(&OnboardingMessageHandler::HandleSetProfileName,
                           base::Unretained(this)));
+#endif
+#if BUILDFLAG(ENABLE_EXTENSIONS)
   web_ui()->RegisterMessageCallback(
       "getExtensions",
       base::BindRepeating(&OnboardingMessageHandler::HandleGetExtensions,
@@ -122,6 +147,7 @@ void OnboardingMessageHandler::RegisterMessages() {
       "installExtension",
       base::BindRepeating(&OnboardingMessageHandler::HandleInstallExtension,
                           base::Unretained(this)));
+#endif
 #if BUILDFLAG(IS_MAC)
   web_ui()->RegisterMessageCallback(
       "openFilesAndFoldersSettings",
@@ -131,6 +157,7 @@ void OnboardingMessageHandler::RegisterMessages() {
 #endif
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS)
 void OnboardingMessageHandler::HandleGetExtensions(
     const base::ListValue& args) {
   CHECK_EQ(1U, args.size());
@@ -216,6 +243,8 @@ void OnboardingMessageHandler::OnExtensionInstallFinished(
       base::DictValue().Set("error", error).Set("code", result));
 }
 
+#endif
+
 void OnboardingMessageHandler::HandleGetPreferences(
     const base::ListValue& args) {
   CHECK_EQ(1U, args.size());
@@ -226,6 +255,7 @@ void OnboardingMessageHandler::HandleGetPreferences(
                             base::Value(GetPreferencesDict()));
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 void OnboardingMessageHandler::HandleGetProfileName(
     const base::ListValue& args) {
   CHECK_EQ(1U, args.size());
@@ -256,6 +286,8 @@ void OnboardingMessageHandler::HandleSetProfileName(
   }
 }
 
+#endif
+
 void OnboardingMessageHandler::HandleSetPreference(
     const base::ListValue& args) {
   if (args.size() == 0) {
@@ -274,9 +306,20 @@ void OnboardingMessageHandler::HandleSetPreference(
   }
 
   const auto& pref_name = prefs::kHeliumPrefPrefix + args[1].GetString();
+#if BUILDFLAG(IS_ANDROID)
+  if (!kAndroidOnboardingPrefs.contains(pref_name)) {
+    return RejectJavascriptCallback(callback_id, "Unsupported preference");
+  }
+#endif
+
   auto* pref = pref_service_->FindPreference(pref_name);
   if (!pref) {
     return RejectJavascriptCallback(callback_id, pref_name + " does not exist");
+  }
+
+  if (pref->IsManaged()) {
+    return RejectJavascriptCallback(callback_id,
+                                    "Preference cannot be changed");
   }
 
   if (args[2].type() != pref->GetType()) {

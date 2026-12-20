@@ -86,15 +86,15 @@
  #endif
 --- a/chrome/common/webui_url_constants.h
 +++ b/chrome/common/webui_url_constants.h
-@@ -507,6 +507,8 @@ inline constexpr char kChromeUIProfilePi
- inline constexpr char kChromeUIProfilePickerOmniboxEverywhereQuery[] =
-     "omnibox-everywhere";
- inline constexpr char kChromeUIProfilePickerUrl[] = "chrome://profile-picker/";
+@@ -190,6 +190,8 @@ inline constexpr char kChromeUIGlicExper
+ inline constexpr char kChromeUIHangUIHost[] = "uithreadhang";
+ inline constexpr char kChromeUIHelpHost[] = "help";
+ inline constexpr char kChromeUIHelpURL[] = "chrome://help/";
 +inline constexpr char kHeliumSetupHost[] = "setup";
 +inline constexpr char kHeliumSetupURL[] = "chrome://setup";
- inline constexpr char kChromeUIHistorySyncOptinHost[] = "history-sync-optin";
- inline constexpr char kChromeUIHistorySyncOptinLoadingPath[] = "loading";
- inline constexpr char kChromeUIHistorySyncOptinURL[] =
+ inline constexpr char kChromeUIHistoryHost[] = "history";
+ inline constexpr char kChromeUIHistorySyncedTabs[] = "/syncedTabs";
+ inline constexpr char kChromeUIHistoryURL[] = "chrome://history/";
 --- a/chrome/browser/ui/webui/BUILD.gn
 +++ b/chrome/browser/ui/webui/BUILD.gn
 @@ -45,6 +45,7 @@ source_set("configs") {
@@ -105,38 +105,45 @@
      ":signin_internals_ui",
      ":webui",
      "//chrome/browser/actor/ui:actor_overlay",
-@@ -707,6 +708,36 @@ source_set("chrome_web_ui_controller_fac
+@@ -707,6 +708,43 @@ source_set("chrome_web_ui_controller_fac
    }
  }
  
 +source_set("onboarding") {
-+  sources = [
-+    "onboarding/onboarding_handler.cc",
-+    "onboarding/onboarding_page_ui.cc",
-+  ]
-+  public = [
-+    "onboarding/onboarding_handler.h",
-+    "onboarding/onboarding_page_ui.h",
-+  ]
++  sources = [ "onboarding/onboarding_handler.cc" ]
++  public = [ "onboarding/onboarding_handler.h" ]
 +  public_deps = [
 +    "//chrome/browser/profiles:profile",
 +    "//chrome/common",
 +    "//components/prefs",
 +    "//content/public/browser",
-+    "//extensions/browser",
++    "//extensions/buildflags",
 +  ]
 +  deps = [
 +    "//base",
 +    "//chrome/browser:browser_process",
-+    "//chrome/browser/extensions",
 +    "//chrome/browser/profiles",
-+    "//chrome/browser/ui/webui/settings",
++    "//chrome/browser/profiles:profile_util",
 +    "//components/helium_onboarding:generated_resources",
 +    "//components/helium_onboarding:localized_strings",
 +    "//components/helium_services",
-+    "//extensions/common",
 +    "//ui/webui",
 +  ]
++  if (enable_extensions) {
++    public_deps += [
++      "//extensions/browser",
++      "//extensions/browser:webstore_installer",
++    ]
++    deps += [
++      "//chrome/browser/extensions",
++      "//extensions/common",
++    ]
++  }
++  if (!is_android) {
++    sources += [ "onboarding/onboarding_page_ui.cc" ]
++    public += [ "onboarding/onboarding_page_ui.h" ]
++    deps += [ "//chrome/browser/ui/webui/settings" ]
++  }
 +}
 +
  if (enable_extensions_core) {
@@ -144,14 +151,14 @@
      sources = [ "managed_ui_handler.cc" ]
 --- a/chrome/browser/ui/webui/chrome_web_ui_configs.cc
 +++ b/chrome/browser/ui/webui/chrome_web_ui_configs.cc
-@@ -47,6 +47,7 @@
- #include "chrome/browser/ui/webui/notebooks_internals/notebooks_internals_ui_config.h"
- #include "chrome/browser/ui/webui/ntp_tiles_internals_ui.h"
- #include "chrome/browser/ui/webui/omnibox_internals/omnibox_internals_ui.h"
+@@ -223,6 +223,7 @@
+ #if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+ #include "chrome/browser/ui/webui/default_browser/default_browser_modal_ui.h"
+ #include "chrome/browser/ui/webui/intro/intro_ui.h"
 +#include "chrome/browser/ui/webui/onboarding/onboarding_page_ui.h"
- #include "chrome/browser/ui/webui/policy/policy_ui.h"
- #include "chrome/browser/ui/webui/predictors/predictors_ui.h"
- #include "chrome/browser/ui/webui/regional_capabilities_internals/regional_capabilities_internals_ui.h"
+ #include "chrome/browser/ui/webui/signin/managed_user_profile_notice_ui.h"
+ #include "chrome/browser/ui/webui/signin/profile_customization_ui.h"
+ #include "chrome/browser/ui/webui/signin/profile_picker_ui.h"
 @@ -506,6 +507,7 @@ void RegisterChromeWebUIConfigs() {
    map.AddWebUIConfig(std::make_unique<DefaultBrowserModalUIConfig>());
    map.AddWebUIConfig(std::make_unique<ManagedUserProfileNoticeUIConfig>());

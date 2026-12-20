@@ -406,14 +406,14 @@
  
 --- a/chrome/browser/ui/webui/BUILD.gn
 +++ b/chrome/browser/ui/webui/BUILD.gn
-@@ -87,6 +87,7 @@ source_set("configs") {
-     "//chrome/browser/ui/webui/regional_capabilities_internals",
-     "//chrome/browser/ui/webui/saved_tab_groups_unsupported",
-     "//chrome/browser/ui/webui/segmentation_internals",
-+    "//chrome/browser/ui/webui/settings:mojo_bindings",
-     "//chrome/browser/ui/webui/subresource_filter",
-     "//chrome/browser/ui/webui/suggest_internals",
-     "//chrome/browser/ui/webui/sync_internals",
+@@ -139,6 +139,7 @@ source_set("configs") {
+       "//chrome/browser/ui/webui/password_manager:password_manager_ui",
+       "//chrome/browser/ui/webui/profile_internals",
+       "//chrome/browser/ui/webui/search_engine_choice",
++      "//chrome/browser/ui/webui/settings:mojo_bindings",
+       "//chrome/browser/ui/webui/side_panel/bookmarks",
+       "//chrome/browser/ui/webui/side_panel/comments",
+       "//chrome/browser/ui/webui/side_panel/history",
 --- a/chrome/browser/ui/webui/settings/BUILD.gn
 +++ b/chrome/browser/ui/webui/settings/BUILD.gn
 @@ -5,10 +5,16 @@

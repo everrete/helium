@@ -46,14 +46,14 @@
  #endif  // COMPONENTS_PUSH_MESSAGING_PUSH_MESSAGING_FEATURES_H_
 --- a/chrome/browser/ui/webui/BUILD.gn
 +++ b/chrome/browser/ui/webui/BUILD.gn
-@@ -733,6 +733,7 @@ source_set("onboarding") {
+@@ -726,6 +726,7 @@ source_set("onboarding") {
      "//components/helium_onboarding:generated_resources",
      "//components/helium_onboarding:localized_strings",
      "//components/helium_services",
 +    "//components/push_messaging",
-     "//extensions/common",
      "//ui/webui",
    ]
+   if (enable_extensions) {
 --- a/components/push_messaging/push_messaging_utils.cc
 +++ b/components/push_messaging/push_messaging_utils.cc
 @@ -30,7 +30,8 @@ std::string GetGcmEndpointForChannel(ver

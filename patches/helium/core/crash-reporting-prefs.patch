@@ -23,7 +23,7 @@
  #include "chrome/browser/download/download_prefs.h"
  #include "chrome/browser/engagement/important_sites_util.h"
  #include "chrome/browser/enterprise/util/managed_browser_utils.h"
-@@ -1793,6 +1794,9 @@ void RegisterLocalState(PrefRegistrySimp
+@@ -1795,6 +1796,9 @@ void RegisterLocalState(PrefRegistrySimp
    breadcrumbs::RegisterPrefs(registry);
    browser_shutdown::RegisterPrefs(registry);
    BrowserProcessImpl::RegisterPrefs(registry);

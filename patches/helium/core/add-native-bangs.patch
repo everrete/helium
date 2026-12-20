@@ -1,18 +1,10 @@
 --- a/chrome/browser/search_engines/template_url_service_factory.cc
 +++ b/chrome/browser/search_engines/template_url_service_factory.cc
-@@ -30,6 +30,7 @@
- #include "components/search_engines/enterprise/enterprise_search_manager.h"
- #include "components/search_engines/search_engines_pref_names.h"
- #include "components/search_engines/template_url_service.h"
-+#include "content/public/browser/storage_partition.h"
- #include "rlz/buildflags/buildflags.h"
- 
- #if BUILDFLAG(IS_CHROMEOS)
-@@ -67,6 +68,7 @@ std::unique_ptr<KeyedService> TemplateUR
+@@ -67,6 +67,7 @@ std::unique_ptr<KeyedService> TemplateUR
    Profile* profile = Profile::FromBrowserContext(context);
    return std::make_unique<TemplateURLService>(
        CHECK_DEREF(profile->GetPrefs()),
-+      context->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess(),
++      g_browser_process->shared_url_loader_factory(),
        CHECK_DEREF(
            search_engines::SearchEngineChoiceServiceFactory::GetForProfile(
                profile)),

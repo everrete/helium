@@ -27,7 +27,15 @@
  
 --- a/chrome/browser/global_features.cc
 +++ b/chrome/browser/global_features.cc
-@@ -143,7 +143,8 @@ void GlobalFeatures::PostBrowserProcessI
+@@ -27,6 +27,7 @@
+ #include "chrome/browser/safe_browsing/advanced_protection/application_advanced_protection_status_detector.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+ #include "chrome/browser/ui/views/frame/glass_frame_service.h"
++#include "chrome/common/chrome_features.h"
+ #include "components/application_locale_storage/application_locale_storage.h"
+ #include "components/browser_apis/tab_drag/sessions/tab_drag_session_manager.h"
+ #include "components/on_device_translation/buildflags/buildflags.h"
+@@ -143,7 +144,8 @@ void GlobalFeatures::PostBrowserProcessI
    // temporarily ineligible (in which case we continue to show the entrypoint
    // but surface IPH dialogs instead of the webclient).
    // Many tests do not initialize profile_manager so we gate on that too.
@@ -67,12 +75,18 @@
  
 --- a/components/autofill/core/common/autofill_features.cc
 +++ b/components/autofill/core/common/autofill_features.cc
-@@ -267,7 +267,7 @@ BASE_FEATURE_PARAM(
+@@ -267,7 +267,13 @@ BASE_FEATURE_PARAM(
  
  // If enabled, the client may trigger the server model for AutofillAI type
  // predictions.
 -DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiServerModel);
++#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
++BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAiServerModel,
++                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
++                                       "zz");
++#else
 +BASE_FEATURE(kAutofillAiServerModel, base::FEATURE_DISABLED_BY_DEFAULT);
++#endif
  
  // The maximum duration for which an AutofillAI server model response is kept in
  // the local cache. NOTE: It is advisable to choose a value that is at least as

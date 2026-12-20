@@ -62,10 +62,12 @@
      "Randomizes the number of cores returned by "
      "`navigator.hardwareConcurrency` in a reasonable range. Helium flag.",
      kOsAll, FEATURE_VALUE_TYPE(blink::features::kHeliumNoiseCpuCores)},
+#if BUILDFLAG(ENABLE_CONTAINERS)
     {"helium-containers", "Container tabs",
      "Lets tabs be opened in containers, which keep cookies and other site "
      "data separate from each other and from regular tabs. Helium flag.",
      kOsDesktop, FEATURE_VALUE_TYPE(containers::features::kContainers)},
+#endif  // BUILDFLAG(ENABLE_CONTAINERS)
     // core/network
     {helium::kDisableEchCommandLine, "Disable Encrypted Client Hello (ECH)",
      "Disables TLS Encrypted Client Hello, reducing traffic privacy when "
@@ -102,12 +104,14 @@
      "bookmark star, page zoom, PWA install/open, local file access, and more. "
      "Important actions and indicators will be missing. Helium flag.",
      kOsDesktop, FEATURE_VALUE_TYPE(features::kHeliumHidePageActions)},
+#if !BUILDFLAG(IS_ANDROID)
     {helium::kHeliumUnifiedTabStripCommandLine,
      "Scrollable horizontal tab strip",
      "Enables the unified tab strip, which scrolls horizontal tabs when they "
      "overflow instead of shrinking them further. Also lets you pin and unpin "
      "tabs by dragging them. Helium flag.",
      kOsDesktop, FEATURE_VALUE_TYPE(tabs::kTabStripUnification)},
+#endif  // !BUILDFLAG(IS_ANDROID)
     // platform
 #if BUILDFLAG(IS_LINUX)
     {helium::kMiddleClickPasteEnabledCommandLine, "Middle Click Paste",

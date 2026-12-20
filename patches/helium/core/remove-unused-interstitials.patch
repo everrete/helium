@@ -40,7 +40,21 @@
  
 --- a/components/supervised_user/core/browser/supervised_user_error_page.cc
 +++ b/components/supervised_user/core/browser/supervised_user_error_page.cc
-@@ -194,12 +194,8 @@ std::string BuildErrorPageHtmlWithApprov
+@@ -76,12 +76,7 @@ std::string BuildErrorPageHtmlWithoutApp
+ 
+   webui::SetLoadTimeDataDefaults(app_locale, &load_time_data);
+ 
+-  std::string html =
+-      ui::ResourceBundle::GetSharedInstance().LoadDataResourceString(
+-          IDR_SUPERVISED_USER_BLOCK_INTERSTITIAL_NO_APPROVALS_HTML);
+-  webui::AppendWebUiCssTextDefaults(&html);
+-  std::string error_html = webui::GetI18nTemplateHtml(html, load_time_data);
+-  return error_html;
++  return std::string();
+ }
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+@@ -194,12 +189,8 @@ std::string BuildErrorPageHtmlWithApprov
                                             ios_font_size_multiplier.value());
    }
  

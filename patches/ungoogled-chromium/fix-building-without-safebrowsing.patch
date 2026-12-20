@@ -168,7 +168,17 @@
  bool IsForceSaveToCloud(download::DownloadDangerType danger_type) {
    return danger_type == download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_ONEDRIVE ||
           danger_type == download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE;
-@@ -2349,7 +2349,6 @@ void ChromeDownloadManagerDelegate::OnDo
+@@ -1239,7 +1239,8 @@ bool ChromeDownloadManagerDelegate::Shou
+ 
+ bool ChromeDownloadManagerDelegate::ShouldObfuscateDownload(
+     download::DownloadItem* item) {
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if (BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)) && \
++    BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+   if (!base::FeatureList::IsEnabled(
+           enterprise_obfuscation::kEnterpriseFileObfuscation)) {
+     return false;
+@@ -2349,7 +2350,6 @@ void ChromeDownloadManagerDelegate::OnDo
      DownloadItemModel model(item);
      model.DetermineAndSetShouldPreferOpeningInBrowser(
          target_info.target_path, target_info.is_filetype_handled_safely);
@@ -176,7 +186,7 @@
    }
    if (ShouldBlockFile(item, target_info.danger_type)) {
      MaybeReportDangerousDownloadBlocked(
-@@ -2430,50 +2429,20 @@ bool ChromeDownloadManagerDelegate::IsOp
+@@ -2430,50 +2430,20 @@ bool ChromeDownloadManagerDelegate::IsOp
  bool ChromeDownloadManagerDelegate::ShouldBlockFile(
      download::DownloadItem* item,
      download::DownloadDangerType danger_type) const {
@@ -395,6 +405,18 @@
  #include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
  #include "chrome/browser/safe_browsing/realtime/chrome_enterprise_url_lookup_service_factory.h"
  #include "chrome/browser/signin/identity_manager_factory.h"
+@@ -1024,7 +1022,11 @@ void ContentAnalysisDelegate::FillAllRes
+ }
+ 
+ BinaryUploadService* ContentAnalysisDelegate::GetBinaryUploadService() {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return GetBinaryUploadServiceForConnector(profile_, data_.settings);
++#else
++  return nullptr;
++#endif
+ }
+ 
+ safe_browsing::SafeBrowsingNavigationObserverManager*
 --- a/chrome/browser/enterprise/connectors/analysis/content_analysis_downloads_delegate.cc
 +++ b/chrome/browser/enterprise/connectors/analysis/content_analysis_downloads_delegate.cc
 @@ -129,7 +129,7 @@ ContentAnalysisDownloadsDelegate::GetCus
@@ -1463,15 +1485,15 @@
  
 --- a/chrome/browser/safe_browsing/BUILD.gn
 +++ b/chrome/browser/safe_browsing/BUILD.gn
-@@ -112,7 +112,6 @@ static_library("safe_browsing") {
-   deps = []
+@@ -113,7 +113,6 @@ static_library("safe_browsing") {
+   allow_circular_includes_from = []
  
    if (enable_extensions) {
 -    deps += [ "//chrome/browser/ui/web_applications" ]
  
      if (is_chromeos) {
        deps += [ "//chromeos/ash/components/system" ]
-@@ -146,14 +145,6 @@ static_library("safe_browsing") {
+@@ -147,14 +146,6 @@ static_library("safe_browsing") {
        "//chrome/browser/ui:scoped_tabbed_browser_displayer",
        "//chrome/browser/ui/views/frame:browser_view_header",
      ]
@@ -1486,7 +1508,7 @@
    }
  
    if (is_chromeos) {
-@@ -162,22 +153,6 @@ static_library("safe_browsing") {
+@@ -163,22 +154,6 @@ static_library("safe_browsing") {
      allow_circular_includes_from += [ "//chrome/browser/ash/file_manager" ]
    }
  
@@ -2275,7 +2297,7 @@
  }
 --- a/chrome/browser/ui/tab_contents/BUILD.gn
 +++ b/chrome/browser/ui/tab_contents/BUILD.gn
-@@ -36,7 +36,6 @@ source_set("tab_contents") {
+@@ -36,11 +36,14 @@ source_set("tab_contents") {
  
  source_set("impl") {
    sources = [
@@ -2283,6 +2305,14 @@
      "core_tab_helper.cc",
      "tab_contents_iterator.cc",
    ]
+ 
++  if (is_android) {
++    sources += [ "chrome_web_contents_view_handle_drop.cc" ]
++  }
++
+   if (is_win || is_mac || is_linux || is_chromeos) {
+     sources += [ "chrome_web_contents_menu_helper.cc" ]
+   }
 --- a/chrome/browser/ui/toasts/toast_service.cc
 +++ b/chrome/browser/ui/toasts/toast_service.cc
 @@ -52,7 +52,6 @@
@@ -3900,3 +3930,371 @@
  }
  
  UpdateService::UpdateService(
+--- a/chrome/browser/interstitials/enterprise_util.cc
++++ b/chrome/browser/interstitials/enterprise_util.cc
+@@ -9,6 +9,7 @@
+ #include "components/enterprise/buildflags/buildflags.h"
+ #include "components/enterprise/connectors/core/reporting_utils.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer_manager.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "components/sessions/content/session_tab_helper.h"
+@@ -21,7 +22,8 @@
+ #include "chrome/browser/extensions/api/safe_browsing_private/safe_browsing_private_event_router_factory.h"
+ #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if (BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)) && \
++    BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #include "chrome/browser/enterprise/connectors/reporting/event_initiator_utils.h"
+ #include "chrome/browser/enterprise/connectors/reporting/reporting_event_router_factory.h"
+ #include "components/enterprise/connectors/core/reporting_event_router.h"
+@@ -56,7 +58,8 @@
+ }
+ #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if (BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)) && \
++    BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ enterprise_connectors::ReportingEventRouter* GetReportingEventRouter(
+     content::WebContents* web_contents) {
+   // |web_contents| can be null in tests.
+@@ -121,7 +124,8 @@
+                                                           net_error_code);
+ #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if (BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)) && \
++    BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   content::BrowserContext* browser_context = web_contents->GetBrowserContext();
+   PrefService* prefs = Profile::FromBrowserContext(browser_context)->GetPrefs();
+   enterprise_connectors::ReportingEventRouter* reporting_event_router =
+@@ -162,7 +166,8 @@
+                                                               net_error_code);
+ #endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ 
+-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
++#if (BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)) && \
++    BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   enterprise_connectors::ReportingEventRouter* reporting_event_router =
+       GetReportingEventRouter(web_contents);
+   if (!reporting_event_router) {
+--- a/chrome/browser/notifications/persistent_notification_handler.cc
++++ b/chrome/browser/notifications/persistent_notification_handler.cc
+@@ -406,7 +406,7 @@
+     const GURL& url,
+     const std::string& notification_id,
+     Profile* profile) {
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::NotificationContentDetectionUkmUtil::
+       RecordSuspiciousNotificationInteractionUkm(
+           static_cast<int>(
+--- a/components/enterprise/connectors/core/cloud_content_scanning/cloud_binary_upload_service_base.cc
++++ b/components/enterprise/connectors/core/cloud_content_scanning/cloud_binary_upload_service_base.cc
+@@ -19,11 +19,12 @@
+ #include "components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader.h"
+ #include "components/enterprise/connectors/core/features.h"
+ #include "components/enterprise/connectors/core/reporting_utils.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "net/http/http_status_code.h"
+ #include "net/traffic_annotation/network_traffic_annotation.h"
+ #include "url/gurl.h"
+ 
+-#if !BUILDFLAG(IS_IOS)
++#if !BUILDFLAG(IS_IOS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #include "components/safe_browsing/content/browser/web_ui/web_ui_content_info_singleton.h"
+ #endif
+ 
+@@ -384,7 +385,7 @@
+     const ContentAnalysisResponse& response,
+     int http_status,
+     const std::string& response_data) {
+-#if !BUILDFLAG(IS_IOS)
++#if !BUILDFLAG(IS_IOS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::WebUIContentInfoSingleton::GetInstance()
+       ->AddToDeepScanRequests(request->per_profile_request(),
+                               request->access_token(), upload_info,
+--- a/chrome/browser/component_updater/registration.cc
++++ b/chrome/browser/component_updater/registration.cc
+@@ -191,7 +191,7 @@
+   RegisterZxcvbnDataComponent(cus);
+ #endif  // !BUILDFLAG(IS_ANDROID)
+ 
+-#if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   RegisterRealTimeUrlChecksAllowlistComponent(cus);
+ #endif  // BUIDLFLAG(IS_ANDROID)
+ 
+--- a/chrome/browser/enterprise/connectors/analysis/files_request_handler.cc
++++ b/chrome/browser/enterprise/connectors/analysis/files_request_handler.cc
+@@ -30,6 +30,7 @@
+ #include "components/enterprise/connectors/core/reporting_constants.h"
+ #include "components/file_access/scoped_file_access.h"
+ #include "components/file_access/scoped_file_access_delegate.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/content/browser/web_ui/web_ui_content_info_singleton.h"
+ #include "content/public/browser/browser_task_traits.h"
+ #include "content/public/browser/browser_thread.h"
+@@ -258,6 +259,7 @@
+     base::OnceCallback<void(const BinaryUploadRequest&)>
+         request_start_callback) {
+   CHECK_LT(index, paths_.size(), base::NotFatalUntil::M161);
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   base::FilePath path = paths_[index];
+   return std::make_unique<safe_browsing::FileAnalysisRequest>(
+       settings, path, path.BaseName(),
+@@ -266,6 +268,9 @@
+       std::move(request_start_callback),
+       /* is_obfuscated */ false,
+       /* force_sync_hash_computation */ false);
++#else
++  NOTREACHED();
++#endif
+ }
+ 
+ void FilesRequestHandler::UpdateRequestHandlerResult(
+--- a/chrome/browser/interstitials/chrome_settings_page_helper.cc
++++ b/chrome/browser/interstitials/chrome_settings_page_helper.cc
+@@ -13,8 +13,10 @@
+ #include "content/public/browser/web_contents.h"
+ 
+ #if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #include "chrome/browser/safe_browsing/android/safe_browsing_settings_navigation_android.h"
+ #include "components/safe_browsing/core/common/safe_browsing_settings_metrics.h"
++#endif
+ #else
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+@@ -33,9 +35,11 @@
+ void ChromeSettingsPageHelper::OpenEnhancedProtectionSettings(
+     content::WebContents* web_contents) const {
+ #if BUILDFLAG(IS_ANDROID)
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::ShowSafeBrowsingSettings(
+       web_contents->GetTopLevelNativeWindow(),
+       safe_browsing::SettingsAccessPoint::kSecurityInterstitial);
++#endif
+ #else
+   // In rare circumstances, this happens outside of a Browser, better ignore
+   // than crash.
+@@ -70,8 +74,10 @@
+ #if BUILDFLAG(IS_ANDROID)
+ void ChromeSettingsPageHelper::OpenAdvancedProtectionSettings(
+     content::WebContents& web_contents) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::ShowAdvancedProtectionSettings(
+       web_contents.GetTopLevelNativeWindow());
++#endif
+ }
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+--- a/chrome/browser/notifications/notification_platform_bridge_android.cc
++++ b/chrome/browser/notifications/notification_platform_bridge_android.cc
+@@ -37,6 +37,7 @@
+ #include "components/content_settings/core/browser/host_content_settings_map.h"
+ #include "components/content_settings/core/common/pref_names.h"
+ #include "components/pref_registry/pref_registry_syncable.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/content/browser/notification_content_detection/notification_content_detection_constants.h"
+ #include "components/safe_browsing/core/common/features.h"
+ #include "components/url_formatter/url_formatter.h"
+@@ -485,12 +486,14 @@
+       base::Value(
+           base::DictValue().Set(safe_browsing::kIsAllowlistedByUserKey, true)));
+ 
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::NotificationContentDetectionUkmUtil::
+       RecordSuspiciousNotificationInteractionUkm(
+           static_cast<int>(
+               safe_browsing::SuspiciousNotificationWarningInteractions::
+                   kAlwaysAllow),
+           url, notification_id, profile);
++#endif
+ 
+   // Send a new notification to tell the user that Chrome will no longer hide
+   // notifications from `url`.
+--- a/chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.cc
++++ b/chrome/browser/password_manager/android/all_passwords_bottom_sheet_controller.cc
+@@ -23,6 +23,7 @@
+ #include "components/password_manager/core/browser/password_manager_metrics_util.h"
+ #include "components/password_manager/core/browser/password_store/password_form_converters.h"
+ #include "components/password_manager/core/browser/password_store/password_store_interface.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "content/public/browser/web_contents.h"
+ #include "ui/gfx/native_ui_types.h"
+ 
+@@ -80,8 +81,10 @@
+   driver_ = driver->AsWeakPtr();
+   frame_origin_ = driver_->GetLastCommittedOrigin();
+   client_ = ChromePasswordManagerClient::FromWebContents(web_contents_);
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   password_reuse_detection_manager_client_ =
+       ChromePasswordReuseDetectionManagerClient::FromWebContents(web_contents_);
++#endif
+ }
+ 
+ AllPasswordsBottomSheetController::~AllPasswordsBottomSheetController() {
+@@ -224,7 +227,9 @@
+     return;
+   }
+   driver_->FillIntoFocusedField(true, password);
+-  password_reuse_detection_manager_client_->OnPasswordSelected(password);
++  if (password_reuse_detection_manager_client_) {
++    password_reuse_detection_manager_client_->OnPasswordSelected(password);
++  }
+ }
+ 
+ void AllPasswordsBottomSheetController::OnResultFromAllStoresReceived(
+--- a/chrome/browser/safe_browsing/android/BUILD.gn
++++ b/chrome/browser/safe_browsing/android/BUILD.gn
+@@ -41,6 +41,8 @@
+   if (safe_browsing_mode != 0) {
+     deps += [ "//components/safe_browsing/content/common/file_type_policies" ]
+-  }
++  } else {
++    sources += [ "safe_browsing_jni_stubs_android.cc" ]
++  }
+ }
+ 
+ generate_jni("test_support_jni") {
+--- a/chrome/browser/safe_browsing/android/safe_browsing_bridge.cc
++++ b/chrome/browser/safe_browsing/android/safe_browsing_bridge.cc
+@@ -14,7 +14,10 @@
+ #include "components/password_manager/core/common/password_manager_pref_names.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/safe_browsing/content/browser/safe_browsing_service_interface.h"
++#include "components/safe_browsing/buildflags.h"
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+ #include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
++#endif
+ #include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
+ #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "content/public/browser/web_contents.h"
+@@ -25,21 +28,31 @@
+ namespace safe_browsing {
+ 
+ static int32_t JNI_SafeBrowsingBridge_UmaValueForFile(const std::string& path) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return safe_browsing::FileTypePolicies::GetInstance()->UmaValueForFile(
+       base::FilePath(path));
++#else
++  return 0;
++#endif
+ }
+ 
+ static bool JNI_SafeBrowsingBridge_GetSafeBrowsingExtendedReportingEnabled(
+     Profile* profile) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return safe_browsing::IsExtendedReportingEnabled(*profile->GetPrefs());
++#else
++  return false;
++#endif
+ }
+ 
+ static void JNI_SafeBrowsingBridge_SetSafeBrowsingExtendedReportingEnabled(
+     Profile* profile,
+     bool enabled) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   safe_browsing::SetExtendedReportingPrefAndMetric(
+       profile->GetPrefs(), enabled,
+       safe_browsing::SBER_OPTIN_SITE_ANDROID_SETTINGS);
++#endif
+ }
+ 
+ static bool JNI_SafeBrowsingBridge_GetSafeBrowsingExtendedReportingManaged(
+@@ -49,25 +62,37 @@
+ }
+ 
+ static int32_t JNI_SafeBrowsingBridge_GetSafeBrowsingState(Profile* profile) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return static_cast<int32_t>(
+       safe_browsing::GetSafeBrowsingState(*profile->GetPrefs()));
++#else
++  return static_cast<int32_t>(
++      safe_browsing::SafeBrowsingState::NO_SAFE_BROWSING);
++#endif
+ }
+ 
+ static void JNI_SafeBrowsingBridge_SetSafeBrowsingState(Profile* profile,
+                                                         int32_t state) {
+-  return safe_browsing::SetSafeBrowsingState(
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++  safe_browsing::SetSafeBrowsingState(
+       profile->GetPrefs(), static_cast<SafeBrowsingState>(state),
+       /*is_esb_enabled_by_account_integration=*/false);
++#endif
+ }
+ 
+ static void JNI_SafeBrowsingBridge_EnableSafeBrowsingSettingSetLocallyPref(
+     Profile* profile) {
+-  return safe_browsing::EnableSafeBrowsingSettingSetLocallyPref(
+-      profile->GetPrefs());
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++  safe_browsing::EnableSafeBrowsingSettingSetLocallyPref(profile->GetPrefs());
++#endif
+ }
+ 
+ static bool JNI_SafeBrowsingBridge_IsSafeBrowsingManaged(Profile* profile) {
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   return safe_browsing::IsSafeBrowsingPolicyManaged(*profile->GetPrefs());
++#else
++  return false;
++#endif
+ }
+ 
+ static bool JNI_SafeBrowsingBridge_IsHashRealTimeLookupEligibleInSession() {
+--- a/chrome/browser/tips/features/enhanced_safe_browsing_tip.cc
++++ b/chrome/browser/tips/features/enhanced_safe_browsing_tip.cc
+@@ -14,6 +14,7 @@
+ #include "chrome/browser/tips/core/tips_utils.h"
+ #include "chrome/grit/generated_resources.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/segmentation_platform/public/features.h"
+ 
+@@ -41,6 +42,9 @@
+ bool EnhancedSafeBrowsingTip::IsEligible(
+     const std::map<std::string, float>& signal_values,
+     const PrefService& pref_service) const {
++#if !BUILDFLAG(SAFE_BROWSING_AVAILABLE)
++  return false;
++#else
+   if (!base::FeatureList::IsEnabled(
+           segmentation_platform::features::kAndroidTipsNotifications)) {
+     return false;
+@@ -67,6 +71,7 @@
+   }
+ 
+   return true;
++#endif
+ }
+ 
+ notifications::NotificationData EnhancedSafeBrowsingTip::GetNotificationData()
+--- a/chrome/browser/notifications/scheduler/tips_agent_android.cc
++++ b/chrome/browser/notifications/scheduler/tips_agent_android.cc
+@@ -33,6 +33,7 @@
+ #include "components/browsing_data/core/pref_names.h"
+ #include "components/omnibox/browser/omnibox_prefs.h"
+ #include "components/prefs/pref_service.h"
++#include "components/safe_browsing/buildflags.h"
+ #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "components/segmentation_platform/public/constants.h"
+ #include "components/segmentation_platform/public/segmentation_platform_service.h"
+@@ -202,9 +203,13 @@
+ 
+   // V1 Tips: ESB, Quick Delete, Google Lens, Bottom Omnibox
+ 
++#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   bool is_enhanced_safe_browsing =
+       safe_browsing::GetSafeBrowsingState(*pref_service) ==
+       safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION;
++#else
++  bool is_enhanced_safe_browsing = false;
++#endif
+   input_context->metadata_args.emplace(
+       segmentation_platform::kEnhancedSafeBrowsingStatus,
+       segmentation_platform::processing::ProcessedValue(
