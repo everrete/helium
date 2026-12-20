@@ -457,6 +457,9 @@ helium/ui/style/webui-components.patch
 helium/ui/style/interstitials.patch
 helium/ui/style/high-contrast.patch
 
+helium/android/restore-load-credentials.patch
+helium/android/safe-unregistered-prefs.patch
+
 helium/macos/move-macos-settings.patch
 helium/macos/change-keychain-name.patch
 helium/macos/change-product-dir-name.patch

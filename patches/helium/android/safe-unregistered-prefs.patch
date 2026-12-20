@@ -1,0 +1,95 @@
+--- a/components/prefs/android/pref_service_android.cc
++++ b/components/prefs/android/pref_service_android.cc
+@@ -54,6 +54,9 @@
+ }
+ 
+ void PrefServiceAndroid::ClearPref(const std::string& preference) {
++  if (!pref_service_->FindPreference(preference)) {
++    return;
++  }
+   pref_service_->ClearPref(preference);
+ }
+ 
+@@ -62,49 +65,82 @@
+ }
+ 
+ bool PrefServiceAndroid::GetBoolean(const std::string& preference) {
++  if (!pref_service_->FindPreference(preference)) {
++    return false;
++  }
+   return pref_service_->GetBoolean(preference);
+ }
+ 
+ void PrefServiceAndroid::SetBoolean(const std::string& preference, bool value) {
++  if (!pref_service_->FindPreference(preference)) {
++    return;
++  }
+   pref_service_->SetBoolean(preference, value);
+ }
+ 
+ int32_t PrefServiceAndroid::GetInteger(const std::string& preference) {
++  if (!pref_service_->FindPreference(preference)) {
++    return 0;
++  }
+   return pref_service_->GetInteger(preference);
+ }
+ 
+ void PrefServiceAndroid::SetInteger(const std::string& preference,
+                                     int32_t value) {
++  if (!pref_service_->FindPreference(preference)) {
++    return;
++  }
+   pref_service_->SetInteger(preference, value);
+ }
+ 
+ double PrefServiceAndroid::GetDouble(const std::string& preference) {
++  if (!pref_service_->FindPreference(preference)) {
++    return 0.0;
++  }
+   return pref_service_->GetDouble(preference);
+ }
+ 
+ void PrefServiceAndroid::SetDouble(const std::string& preference,
+                                    double value) {
++  if (!pref_service_->FindPreference(preference)) {
++    return;
++  }
+   pref_service_->SetDouble(preference, value);
+ }
+ 
+ int64_t PrefServiceAndroid::GetLong(const std::string& preference) {
++  if (!pref_service_->FindPreference(preference)) {
++    return 0;
++  }
+   return pref_service_->GetInt64(preference);
+ }
+ 
+ void PrefServiceAndroid::SetLong(const std::string& preference, int64_t value) {
++  if (!pref_service_->FindPreference(preference)) {
++    return;
++  }
+   pref_service_->SetInt64(preference, value);
+ }
+ 
+ std::string PrefServiceAndroid::GetString(const std::string& preference) {
++  if (!pref_service_->FindPreference(preference)) {
++    return std::string();
++  }
+   return pref_service_->GetString(preference);
+ }
+ 
+ void PrefServiceAndroid::SetString(const std::string& preference,
+                                    const std::string& value) {
++  if (!pref_service_->FindPreference(preference)) {
++    return;
++  }
+   pref_service_->SetString(preference, value);
+ }
+ 
+ bool PrefServiceAndroid::IsManagedPreference(const std::string& preference) {
++  if (!pref_service_->FindPreference(preference)) {
++    return false;
++  }
+   return pref_service_->IsManagedPreference(preference);
+ }
+ 
