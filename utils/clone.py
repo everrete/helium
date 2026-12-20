@@ -83,14 +83,14 @@ def clone(args):
                 'custom_vars': {
                     'checkout_configuration': 'small',
                     'checkout_pgo_profiles': True,
-                    'checkout_android': False,
+                    'checkout_android': target_os == 'android',
                     'checkout_ios': False,
                     'checkout_chromeos': False,
                     'checkout_fuchsia': False,
                 },
             }],
             'target_os': [target_os],
-            'target_os_only': True,
+            'target_os_only': target_os != 'android',
             'target_cpu': targets,
             'target_cpu_only': True,
             'cache_dir': None,
@@ -129,7 +129,8 @@ def main():
                             'darwin': 'mac',
                             'win32': 'win64'
                         }[sys.platform],
-                        choices=('linux', 'mac', 'mac-arm', 'win32', 'win64', 'win-arm64'),
+                        choices=('android', 'linux', 'mac', 'mac-arm', 'win32', 'win64',
+                                 'win-arm64'),
                         help='Target platform for dependencies and PGO profiles.')
     parser.add_argument('--dt-commit', help='Override the depot_tools revision from DEPS.')
     add_common_params(parser)

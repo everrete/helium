@@ -202,6 +202,23 @@ CONTINGENT_PATHS = (
     'tools/resultdb/',
 )
 
+# path prefixes needed for Android builds
+ANDROID_PATHS = (
+    'android_webview/',
+    'build/android/stacktrace/',
+    'chrome/android/',
+    'chrome/browser/ui/android/',
+    'components/safe_browsing/core/common/safe_browsing_prefs.h',
+    'components/signin/public/base/signin_pref_names.cc',
+    'third_party/android_build_tools/',
+    'third_party/android_platform/',
+    'third_party/android_sdk/',
+    'third_party/android_toolchain/',
+    'third_party/angle/third_party/r8/',
+    'third_party/jdk/',
+    'third_party/r8/',
+)
+
 # path prefixes needed to build with the chromium toolchain
 BUILD_DEPENDENCY_PATHS = (
     'build/linux/',
@@ -237,18 +254,21 @@ KEEP_FILES = (
 KEEP_SUFFIXES = ('.gn', '.gni', '.grd', '.grdp', '.isolate', '.pydeps')
 
 
-def prune_files(unpack_root, prune_list, keep_build_dependencies=False):
+def prune_files(unpack_root, prune_list, keep_build_dependencies=False, keep_android=False):
     """
     Delete files under unpack_root listed in prune_list. Returns an iterable of unremovable files.
 
     unpack_root is a pathlib.Path to the directory to be pruned
     prune_list is an iterable of files to be removed.
     keep_build_dependencies preserves build dependencies listed in prune_list.
+    keep_android preserves Android build dependencies listed in prune_list.
     """
     unremovable_files = set()
     for relative_file in prune_list:
-        if keep_build_dependencies and Path(relative_file).as_posix().startswith(
-                BUILD_DEPENDENCY_PATHS):
+        posix_path = Path(relative_file).as_posix()
+        if keep_build_dependencies and posix_path.startswith(BUILD_DEPENDENCY_PATHS):
+            continue
+        if keep_android and posix_path.startswith(ANDROID_PATHS):
             continue
         file_path = unpack_root / relative_file
         try:
@@ -293,7 +313,11 @@ def _prune_path(path, unpack_root=None):
                 node.rmdir()
 
 
-def prune_dirs(unpack_root, keep_contingent_paths, sysroot, keep_build_dependencies=False):
+def prune_dirs(unpack_root,
+               keep_contingent_paths,
+               sysroot,
+               keep_build_dependencies=False,
+               keep_android=False):
     """
     Delete all files and directories in pycache and CONTINGENT_PATHS directories.
 
@@ -301,6 +325,7 @@ def prune_dirs(unpack_root, keep_contingent_paths, sysroot, keep_build_dependenc
     keep_contingent_paths is a boolean that determines if the contingent paths should be pruned
     sysroot is a string that optionally defines a sysroot to exempt from pruning
     keep_build_dependencies preserves build tools and sysroots among contingent paths
+    keep_android preserves Android source and build directories among contingent paths
     """
     for pycache in unpack_root.rglob('__pycache__'):
         _prune_path(pycache)
@@ -310,6 +335,9 @@ def prune_dirs(unpack_root, keep_contingent_paths, sysroot, keep_build_dependenc
         get_logger().info('Removing Contingent Paths')
         for cpath in CONTINGENT_PATHS:
             if keep_build_dependencies and cpath.startswith(BUILD_DEPENDENCY_PATHS):
+                get_logger().info('%s: %s', 'Exempt', cpath)
+                continue
+            if keep_android and cpath.startswith(ANDROID_PATHS):
                 get_logger().info('%s: %s', 'Exempt', cpath)
                 continue
             if sysroot and f'{sysroot}-sysroot' in cpath:
@@ -326,9 +354,10 @@ def _callback(args):
     if not args.pruning_list.exists():
         get_logger().error('Could not find the pruning list: %s', args.pruning_list)
     prune_dirs(args.directory, args.keep_contingent_paths, args.sysroot,
-               args.keep_build_dependencies)
+               args.keep_build_dependencies, args.keep_android)
     prune_list = tuple(filter(len, args.pruning_list.read_text(encoding=ENCODING).splitlines()))
-    unremovable_files = prune_files(args.directory, prune_list, args.keep_build_dependencies)
+    unremovable_files = prune_files(args.directory, prune_list, args.keep_build_dependencies,
+                                    args.keep_android)
     if unremovable_files:
         file_list = '\n'.join(f for f in itertools.islice(unremovable_files, 5))
         if len(unremovable_files) > 5:
@@ -353,6 +382,9 @@ def main():
         '--keep-build-dependencies',
         action='store_true',
         help='Keep build dependencies, but prune other binaries and contingent paths.')
+    parser.add_argument('--keep-android',
+                        action='store_true',
+                        help='Keep Android source trees and build dependencies.')
     parser.add_argument('--sysroot',
                         choices=('amd64', 'i386'),
                         help=('Skip pruning the sysroot for the specified architecture. '

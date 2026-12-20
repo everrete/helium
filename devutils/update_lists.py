@@ -156,7 +156,7 @@ DOMAIN_EXCLUDE_PREFIXES = [
 DOMAIN_INCLUDE_PATTERNS = [
     '*.h', '*.hh', '*.hpp', '*.hxx', '*.cc', '*.cpp', '*.cxx', '*.c', '*.h', '*.json', '*.js',
     '*.html', '*.htm', '*.css', '*.py*', '*.grd*', '*.sql', '*.idl', '*.mk', '*.gyp*', 'makefile',
-    '*.ts', '*.txt', '*.xml', '*.mm', '*.jinja*', '*.gn', '*.gni'
+    '*.ts', '*.txt', '*.xml', '*.mm', '*.jinja*', '*.gn', '*.gni', '*.java', '*.kt'
 ]
 
 # Binary-detection constant
