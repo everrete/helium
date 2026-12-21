@@ -1,5 +1,5 @@
 fonts(\\*?)\.googleapis(\\*?)\.com#f0ntz\g<1>.9oo91e8p1\g<2>.qjz9zk
-(?<![A-Za-z0-9.*-])(\.?(?!support\.google\.com(?![A-Za-z0-9.-]))(?:[A-Za-z0-9*-]+\.)*[A-Za-z0-9*-]*?)google([A-Za-z\-]*?\\*?)\.com(?!mon)#\g<1>9oo91e\g<2>.qjz9zk
+(?<![A-Za-z0-9.*-])(\.?(?!support\.google\.com(?![A-Za-z0-9.-]))(?:[A-Za-z0-9*-]+\.)*[A-Za-z0-9*-]*?)google([A-Za-z\-]*?\\*?)\.com(?!mon|merce)#\g<1>9oo91e\g<2>.qjz9zk
 gstatic([A-Za-z\-]*?\\*?)\.com#95tat1c\g<1>.qjz9zk
 (?<![A-Za-z0-9.*-])(\.?(?!(?:developer\.chrome\.com|(?:www\.)?chromestatus\.com)(?![A-Za-z0-9.-]))(?:[A-Za-z0-9*-]+\.)*[A-Za-z0-9*-]*?)chrome([A-Za-z\-]*?\\*?)\.com(?!ponent)#\g<1>ch40me\g<2>.qjz9zk
 chromium(?!app)([A-Za-z\-]*?\\*?)\.org#ch40m1um\g<1>.qjz9zk

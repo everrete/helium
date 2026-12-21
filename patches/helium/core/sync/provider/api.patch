@@ -161,14 +161,13 @@
    BROWSINGDATA_REMOVEWEBSQL = 2,
 --- a/chrome/browser/extensions/api/BUILD.gn
 +++ b/chrome/browser/extensions/api/BUILD.gn
-@@ -54,6 +54,7 @@ group("api_implementations") {
-     "//chrome/browser/extensions/api/runtime",
-     "//chrome/browser/extensions/api/search",
-     "//chrome/browser/extensions/api/side_panel",
-+    "//chrome/browser/extensions/api/sync_vault_provider",
-     "//chrome/browser/extensions/api/tab_capture",
-     "//chrome/browser/extensions/api/tab_groups",
-     "//chrome/browser/extensions/api/web_navigation",
+@@ -79,6 +79,7 @@ group("api_implementations") {
+       "//chrome/browser/extensions/api/resources_private",
+       "//chrome/browser/extensions/api/safe_browsing_private",
+       "//chrome/browser/extensions/api/settings_overrides",
++      "//chrome/browser/extensions/api/sync_vault_provider",
+       "//chrome/browser/extensions/api/webrtc_desktop_capture_private",
+     ]
 --- a/chrome/browser/extensions/api/api_browser_context_keyed_service_factories.cc
 +++ b/chrome/browser/extensions/api/api_browser_context_keyed_service_factories.cc
 @@ -45,6 +45,7 @@
