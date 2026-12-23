@@ -459,6 +459,7 @@ helium/ui/style/high-contrast.patch
 
 helium/android/restore-load-credentials.patch
 helium/android/safe-unregistered-prefs.patch
+helium/android/third-party-autofill-default.patch
 
 helium/macos/move-macos-settings.patch
 helium/macos/change-keychain-name.patch

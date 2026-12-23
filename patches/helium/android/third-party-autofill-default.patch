@@ -1,0 +1,50 @@
+--- a/components/autofill/core/common/autofill_prefs.h
++++ b/components/autofill/core/common/autofill_prefs.h
+@@ -250,6 +250,9 @@
+ // Autofill should be used.
+ inline constexpr char kAutofillThirdPartyPackageUsedForPlatformAutofill[] =
+     "autofill.third_party_package_used_for_platform_autofill";
++// Third-party autofill opt-out
++inline constexpr char kHeliumBuiltInAutofillPreferred[] =
++    "helium.autofill.built_in_preferred";
+ inline constexpr char kFacilitatedPaymentsEwallet[] =
+     "facilitated_payments.ewallet";
+ inline constexpr char kFacilitatedPaymentsEwalletAccountLinking[] =
+--- a/components/autofill/core/common/autofill_prefs.cc
++++ b/components/autofill/core/common/autofill_prefs.cc
+@@ -146,6 +146,7 @@
+                                 true);
+   registry->RegisterStringPref(
+       kAutofillThirdPartyPackageUsedForPlatformAutofill, "");
++  registry->RegisterBooleanPref(kHeliumBuiltInAutofillPreferred, false);
+   registry->RegisterBooleanPref(
+       kFacilitatedPaymentsEwallet, /*default_value=*/true,
+       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
+--- a/chrome/browser/autofill/android/java/src/org/chromium/chrome/browser/autofill/AutofillClientProviderUtils.java
++++ b/chrome/browser/autofill/android/java/src/org/chromium/chrome/browser/autofill/AutofillClientProviderUtils.java
+@@ -120,10 +120,9 @@
+         if (autofillServicePackage.equals(storedPackage)) {
+             return AndroidAutofillAvailabilityStatus.AVAILABLE;
+         }
+-        // If the user used platform autofill before, keep using it — even with a new service.
+-        return prefs.getBoolean(Pref.AUTOFILL_USING_PLATFORM_AUTOFILL)
+-                ? AndroidAutofillAvailabilityStatus.AVAILABLE
+-                : AndroidAutofillAvailabilityStatus.SETTING_TURNED_OFF;
++        return prefs.getBoolean(Pref.HELIUM_BUILT_IN_AUTOFILL_PREFERRED)
++                ? AndroidAutofillAvailabilityStatus.SETTING_TURNED_OFF
++                : AndroidAutofillAvailabilityStatus.AVAILABLE;
+     }
+ 
+     @CalledByNative
+--- a/chrome/browser/autofill/android/java/src/org/chromium/chrome/browser/autofill/settings/options/AutofillOptionsMediator.java
++++ b/chrome/browser/autofill/android/java/src/org/chromium/chrome/browser/autofill/settings/options/AutofillOptionsMediator.java
+@@ -346,6 +346,9 @@
+         prefs().setBoolean(
+                         Pref.AUTOFILL_USING_PLATFORM_AUTOFILL,
+                         mModel.get(THIRD_PARTY_AUTOFILL_ENABLED));
++        prefs().setBoolean(
++                        Pref.HELIUM_BUILT_IN_AUTOFILL_PREFERRED,
++                        !mModel.get(THIRD_PARTY_AUTOFILL_ENABLED));
+         AutofillClientProviderUtils.updatePackageUsedForAutofill(
+                 prefs(), mModel.get(THIRD_PARTY_AUTOFILL_ENABLED));
+         RecordHistogram.recordBooleanHistogram(
